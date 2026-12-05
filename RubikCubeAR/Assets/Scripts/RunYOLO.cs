@@ -191,6 +191,10 @@ public class RunYOLO : MonoBehaviour
 
     private void Update()
     {
+
+        if (!VuforiaApplication.Instance.IsRunning)
+            return;
+            
         ExecuteML();
 
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
