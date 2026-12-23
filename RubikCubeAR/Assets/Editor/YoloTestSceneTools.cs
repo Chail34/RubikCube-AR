@@ -6,7 +6,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Menu "Tools/YOLO": builds the YOLO test scene (no Vuforia) and cleans RunYOLO out of the Vuforia scene.
+// Menu "Tools/YOLO": builds the YOLO test scene (no Vuforia), sets up the YOLO orientation chain in the Vuforia scene,
+// and cleans RunYOLO out of the Vuforia scene.
 public static class YoloTestSceneTools
 {
     const string TestScenePath = "Assets/Scenes/YoloTest.unity";
@@ -22,6 +23,23 @@ public static class YoloTestSceneTools
         if (File.Exists(TestScenePath) &&
             !EditorUtility.DisplayDialog("YOLO", $"{TestScenePath} already exists. Overwrite?", "Overwrite", "Cancel"))
             return;
+
+        // Keep the source / backend / video chosen by hand in the existing scene (webcam, CPU...).
+        var source = RunYOLO.InputSource.Video;          // reproducible bench: StreamingAssets/cube.mp4
+        var backend = BackendType.CPU;                   // safe default (GPUCompute + D3D12 = DirectML crash)
+        string videoFilename = "cube.mp4";
+        bool flipInputY = false;
+        if (File.Exists(TestScenePath))
+        {
+            var old = EditorSceneManager.OpenScene(TestScenePath, OpenSceneMode.Single);
+            foreach (var root in old.GetRootGameObjects())
+            {
+                var y = root.GetComponentInChildren<RunYOLO>(true);
+                if (y == null) continue;
+                source = y.inputSource; backend = y.backend; videoFilename = y.videoFilename; flipInputY = y.flipInputY;
+                break;
+            }
+        }
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -54,16 +72,68 @@ public static class YoloTestSceneTools
         yolo.modelAsset = AssetDatabase.LoadAssetAtPath<ModelAsset>(ModelPath);
         yolo.classesAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(ClassesPath);
         yolo.displayImage = rawImage;
-        yolo.borderTexture = null; // generated frame
+        yolo.borderTexture = null; // RunYOLO generates a frame at runtime
+        yolo.inputSource = source;
+        yolo.videoFilename = videoFilename;
+        yolo.flipInputY = flipInputY;
         yolo.font = AssetDatabase.LoadAssetAtPath<Font>(FontPath) ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         yolo.isOBB = true;
-        yolo.backend = BackendType.GPUCompute;
+        yolo.backend = backend;
 
         if (yolo.modelAsset == null) Debug.LogError($"[YOLO] Model not found at {ModelPath}");
         if (yolo.classesAsset == null) Debug.LogError($"[YOLO] classes.txt not found at {ClassesPath}");
 
         EditorSceneManager.SaveScene(scene, TestScenePath);
         Debug.Log($"[YOLO] Test scene created: {TestScenePath}");
+    }
+
+    // Orientation of CubeOverlay by YOLO: enables RunYOLO on the Vuforia camera, adds a YoloFaceReader next to the
+    // CubeFaceDetector (same model target / cube size), plugs it into CubeOverlayCorrection and disables the HSV detector.
+    [MenuItem("Tools/YOLO/Use YOLO for Overlay Orientation")]
+    public static void UseYoloForOrientation()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        Scene scene = EditorSceneManager.OpenScene(VuforiaScenePath, OpenSceneMode.Single);
+
+        RunYOLO yolo = null; CubeFaceDetector hsv = null; CubeOverlayCorrection correction = null;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            // Unity objects: explicit null checks (the ?? operators ignore Unity's "fake null").
+            if (yolo == null) yolo = root.GetComponentInChildren<RunYOLO>(true);
+            if (hsv == null) hsv = root.GetComponentInChildren<CubeFaceDetector>(true);
+            if (correction == null) correction = root.GetComponentInChildren<CubeOverlayCorrection>(true);
+        }
+        if (yolo == null || correction == null)
+        {
+            EditorUtility.DisplayDialog("YOLO", $"RunYOLO or CubeOverlayCorrection not found in {VuforiaScenePath}.", "OK");
+            return;
+        }
+
+        Undo.RecordObject(yolo, "Use YOLO for orientation");
+        yolo.enabled = true;
+        yolo.inputSource = RunYOLO.InputSource.Vuforia;
+
+        var host = hsv != null ? hsv.gameObject : correction.gameObject;
+        var reader = host.GetComponent<YoloFaceReader>();
+        if (reader == null) reader = Undo.AddComponent<YoloFaceReader>(host);
+        reader.yolo = yolo;
+        if (hsv != null)
+        {
+            reader.modelTarget = hsv.modelTarget;
+            reader.halfSize = hsv.halfSize;
+            reader.minFacing = Mathf.Max(hsv.minFacing, 0.5f);
+            Undo.RecordObject(hsv, "Use YOLO for orientation");
+            hsv.enabled = false;   // only one component reads the camera image (RunYOLO)
+        }
+        Undo.RecordObject(correction, "Use YOLO for orientation");
+        correction.detector = reader;
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        string warn = reader.modelTarget == null ? "\n\n⚠ Assigner 'Model Target' sur YoloFaceReader." : "";
+        EditorUtility.DisplayDialog("YOLO — ✅ Succès",
+            $"✅ Succès : YoloFaceReader ajouté sur '{host.name}' et branché dans CubeOverlayCorrection ; " +
+            $"RunYOLO activé, CubeFaceDetector désactivé. Scène {VuforiaScenePath} enregistrée.{warn}", "OK");
     }
 
     [MenuItem("Tools/YOLO/Remove RunYOLO from Vuforia Scene")]

@@ -1,0 +1,10 @@
+# Captures brutes (à annoter puis à mettre dans le dataset / Roboflow)
+captures/
+raw/
+# Sorties d'Ultralytics (entraînements, exports)
+runs/
+# Images du dataset : trop lourdes pour git sans LFS (garder un lien dans README.md)
+dataset/images/
+dataset/labels/
+*.pt
+!best.pt

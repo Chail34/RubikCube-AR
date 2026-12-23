@@ -430,9 +430,17 @@ MonoBehaviour:
   borderTexture: {fileID: 2800000, guid: c08fbaa4f4ea2584e9fd5ee64560a261, type: 3}
   font: {fileID: 12800000, guid: e3265ab4bf004d28a9537516768c1c75, type: 3}
   isOBB: 1
-  backend: 256
+  backend: 512
+  allowDirectML: 0
+  validateModelInEditor: 1
   logDiagnostics: 1
+  inputSource: 0
+  videoFilename: cube.mp4
+  flipInputY: 0
+  inferenceInterval: 3
+  autoCaptureInterval: 0
   iouThreshold: 0.5
+  axisAlignedIouThreshold: 0.7
   scoreThreshold: 0.4
 --- !u!1 &832575517
 GameObject:
@@ -710,7 +718,8 @@ GameObject:
   - component: {fileID: 1678192180}
   - component: {fileID: 1678192189}
   - component: {fileID: 1678192187}
-  - component: {fileID: 1678192190}
+  - component: {fileID: 1678192191}
+  - component: {fileID: 1678192192}
   m_Layer: 0
   m_Name: ModelTarget
   m_TagString: Untagged
@@ -805,7 +814,7 @@ MonoBehaviour:
   mTrackingOptimization: 0
   mTrackingOptimizationNeedsUpgrade: 0
   mHasRealisticTextures: 0
-  mPreview: {fileID: 1678192190}
+  mPreview: {fileID: 1678192192}
   mAutoValidationDataSetName: 
   mGuideViewDisplayModeNeedsUpgrade: 0
 --- !u!4 &1678192182
@@ -836,9 +845,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4e8081cc0c7e394184e50015b0e540e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CubeOverlayCorrection
-  detector: {fileID: 1678192189}
+  detector: {fileID: 1678192191}
   overlay: {fileID: 1542123054}
-  framesToConfirm: 1
+  decay: 0.9
+  contradictionPenalty: 0.5
+  minVotes: 2
+  switchMargin: 1
+  resetOnTrackingLost: 1
+  hideUntilConfirmed: 0
+  compensatePoseJumps: 1
+  jumpMinAngle: 45
+  jumpTolerance: 20
 --- !u!114 &1678192189
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -852,11 +869,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CubeFaceDetector
   modelTarget: {fileID: 1678192181}
-  halfSize: 0.0275
+  halfSize: 0.0286
   minFacing: 0.55
   patchRadius: 2
-  image: {fileID: 1883569239}
---- !u!114 &1678192190
+  flipCameraImageY: 0
+--- !u!114 &1678192191
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1678192178}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e31ff32c0866f0644a294e3e6ff48b36, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::YoloFaceReader
+  modelTarget: {fileID: 1678192181}
+  halfSize: 0.0286
+  minFacing: 0.55
+  yolo: {fileID: 761192570}
+  matchRadius: 0.5
+  debugDraw: 1
+--- !u!114 &1678192192
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1165,8 +1200,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 262, y: 254}
-  m_SizeDelta: {x: 500, y: 500}
+  m_AnchoredPosition: {x: 198.04987, y: 198.05}
+  m_SizeDelta: {x: 396.0997, y: 396.1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2036114767
 MonoBehaviour:

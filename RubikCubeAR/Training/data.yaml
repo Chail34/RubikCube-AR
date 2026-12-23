@@ -1,0 +1,19 @@
+# Configuration Ultralytics du modèle YOLO-OBB de RubikCubeAR.
+# ⚠️ L'ordre des classes doit être identique à Assets/ONNX/classes.txt (RunYOLO lit les noms dans ce fichier).
+# Modèle actuel (best.onnx, 2026-11-25) : les 8 classes ci-dessous, dans cet ordre.
+# TODO : remplacer ce fichier par le data.yaml réellement utilisé pour l'entraînement s'il diffère.
+
+path: dataset            # relatif à ce dossier Training/
+train: images/train
+val: images/val
+test: images/test        # jeu de test FIGÉ, ne jamais s'en servir pour régler l'entraînement
+
+names:
+  0: Blue
+  1: Green
+  2: Orange
+  3: Red
+  4: White
+  5: Yellow
+  6: cube face           # TODO : documenter (face entière vue de face ?)
+  7: side_face           # TODO : documenter (face vue en biais ?)
